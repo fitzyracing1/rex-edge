@@ -82,8 +82,8 @@ npx wrangler dev  # optional local Worker server
 ## Deploy to Cloudflare Workers
 
 ~~~bash
-npx wrangler kv namespace create REX_DEMAND   # optional
-# put the returned id into wrangler.toml under [[kv_namespaces]]
+npx wrangler kv namespace create REX_DEMAND   # already created: id 67451fc0d5be4ddea3362d9be1e005e2
+# the id is already in wrangler.toml under [[kv_namespaces]]
 npx wrangler deploy
 ~~~
 
