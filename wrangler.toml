@@ -1,0 +1,10 @@
+name = "rex-edge"
+main = "src/index.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+# Optional crawler demand logging. When REX_DEMAND is not bound, the Worker
+# serves every route normally and /stats reports kv_bound: false.
+# [[kv_namespaces]]
+# binding = "REX_DEMAND"
+# id = "<namespace id>"
