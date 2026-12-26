@@ -345,3 +345,90 @@ test("handleRequest export works directly", async () => {
   const res = await handleRequest(new Request(ORIGIN + "/health"));
   assert.equal(res.status, 200);
 });
+
+const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const SAFARI_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+function assertVisualSite(html) {
+  assert.ok(html.startsWith("<!doctype html>"));
+  assert.ok(html.includes("<title>Rex — 8.053 Trillion Parameter 1-Bit Sparse MoE Transformer</title>"));
+  assert.ok(html.includes("<style>") && html.includes("@media (min-width:720px)"));
+  assert.ok(html.includes('name="viewport"'));
+  assert.ok(html.includes("<h1>Rex</h1>"));
+  assert.ok(html.includes("8.053 Trillion Parameter 1-Bit Sparse MoE Transformer that runs on a consumer desktop"));
+  for (const s of ["8,053,295,666,944", "1,842,119,776", "1.006633 TB", "160 shards", "3.91 s/token", "35.71 s/token", "9.1×"]) assert.ok(html.includes(s), "hero metric " + s);
+  for (const s of ["d_model", "SwiGLU", "10,000", "Top-2", "byte vocab 256", "2.1213", "0.9039", "152/152"]) assert.ok(html.includes(s), "architecture " + s);
+  assert.ok(html.includes("randomly initialized"));
+  assert.ok(html.includes("Train on Your Own Data (Private &amp; Offline)"));
+  for (const s of ["12,920,128", "307,010,688", "1.57 MB", "37.7 MB", "--train-dir ./my_data"]) assert.ok(html.includes(s), "presets " + s);
+  assert.ok(html.includes("Live Crawler &amp; Edge Activity") && html.includes("fetch('/stats?format=json'"));
+  for (const p of ["/llms.txt", "/llms-full.txt", "/rex.json", "/manifest.json", "/specs.md", "/commits.json", "/presets.json", "/stats", "/robots.txt", "/sitemap.xml"]) {
+    assert.ok(html.includes('href="' + p + '"'), "endpoint link " + p);
+  }
+  for (const f of ["/?format=html", "/?format=md", "/?format=json", "/?format=txt"]) assert.ok(html.includes('href="' + f + '"'), "switcher " + f);
+  assert.ok(html.includes("https://github.com/fitzyracing1/rex/commit/e646ba2240c193dc6d4779fb62b385e382de4e88"));
+  assert.ok(html.includes("https://github.com/fitzyracing1/rex/commit/8b23b8feaccb61e01aa565665ee48532e042c1fa"));
+  assert.ok(html.includes('href="https://github.com/fitzyracing1/rex"') && html.includes('href="https://github.com/fitzyracing1/rex-lemonade"'));
+  assert.ok(!html.includes("<pre>${") && !html.includes("undefined"));
+  assert.ok(html.length > 15000, "full page size");
+}
+
+test("mobile iPhone Safari gets the full visual website on /", async () => {
+  const res = await get("/", { ua: IPHONE_SAFARI, accept: SAFARI_ACCEPT });
+  assert.equal(res.status, 200);
+  assert.ok(res.headers.get("content-type").startsWith("text/html"));
+  assert.equal(res.headers.get("x-rex-format"), "html");
+  assert.equal(res.headers.get("x-rex-crawler-class"), "browser");
+  for (const h of ["X-Rex-Crawler-Class", "X-Rex-Format", "X-Rex-Suggested-Next", "Link", "Vary"]) assert.ok(res.headers.get(h), h);
+  assertVisualSite(await res.text());
+});
+
+test("?format=html returns the visual website for any client", async () => {
+  const res = await get("/?format=html", { ua: "GPTBot/1.0" });
+  assert.equal(res.status, 200);
+  assert.ok(res.headers.get("content-type").startsWith("text/html"));
+  assertVisualSite(await res.text());
+});
+
+test("visual site server-renders KV demand stats and falls back without KV", async () => {
+  const kv = new MemoryKV();
+  const env = { REX_DEMAND: kv };
+  const ctx = ctxCollector();
+  await get("/llms.txt", { ua: "GPTBot/1.0", env, ctx });
+  await get("/rex.json", { ua: "ClaudeBot/1.0", env, ctx });
+  await ctx.flush();
+  const html = await (await get("/", { ua: IPHONE_SAFARI, accept: SAFARI_ACCEPT, env, ctx })).text();
+  assert.ok(html.includes("KV bound"));
+  assert.ok(html.includes("GPTBot") && html.includes("ClaudeBot"));
+  const unbound = await (await get("/", { ua: IPHONE_SAFARI, accept: SAFARI_ACCEPT })).text();
+  assert.ok(unbound.includes("KV not bound"));
+});
+
+test("bots and curl keep their formats and never get the visual website", async () => {
+  for (const ua of ["GPTBot/1.0", "Mozilla/5.0 (compatible; ClaudeBot/1.0)", "PerplexityBot/1.0", "Google-Extended"]) {
+    const res = await get("/", { ua, accept: "*/*" });
+    assert.ok(res.headers.get("content-type").startsWith("text/markdown"), ua);
+    const t = await res.text();
+    assert.ok(t.startsWith("# Rex"), ua);
+    assert.ok(!t.includes("<style>"), ua);
+  }
+  let res = await get("/", { ua: "Mozilla/5.0 (compatible; ClaudeBot/1.0)", accept: "text/markdown" });
+  assert.ok(res.headers.get("content-type").startsWith("text/markdown"));
+
+  res = await get("/", { ua: "curl/8.5.0", accept: "*/*" });
+  assert.ok(res.headers.get("content-type").startsWith("text/plain"));
+  assert.ok(!(await res.text()).includes("<style>"));
+
+  res = await get("/", { ua: "curl/8.5.0", accept: "application/json" });
+  assert.ok(res.headers.get("content-type").startsWith("application/json"));
+  assert.equal((await res.json()).site, "rex-edge");
+
+  res = await get("/?format=md", { ua: IPHONE_SAFARI, accept: SAFARI_ACCEPT });
+  assert.ok(res.headers.get("content-type").startsWith("text/markdown"));
+});
+
+test("other HTML views keep the simple rendered page", async () => {
+  const res = await get("/commits", { ua: IPHONE_SAFARI, accept: SAFARI_ACCEPT });
+  assert.ok(res.headers.get("content-type").startsWith("text/html"));
+  assert.ok((await res.text()).includes("<pre>"));
+});

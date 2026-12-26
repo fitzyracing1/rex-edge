@@ -45,6 +45,7 @@ On negotiated routes (`/`, `/commits`, `/presets`, `/stats`), the format is chos
 1. `?format=json|md|markdown|txt|text|html` overrides everything.
 2. `Accept: text/markdown` gives Markdown; `Accept: application/json` gives JSON; `Accept: text/html` gives a minimal HTML page; `Accept: text/plain` gives plain text.
 3. Otherwise the crawler class decides: AI crawlers and generic bots get Markdown, curl and other HTTP clients get plain text, and browsers and search crawlers get minimal HTML with discovery `<link>` tags.
+- Browsers that receive HTML on `/` get a full responsive visual website (hero, verified metrics, architecture and benchmarks, offline training presets, live crawler activity from KV, endpoint directory, and verified commits). Other routes requested as HTML keep a simple rendered page.
 
 Routes ending in `.json`, `.md`, `.txt`, or `.xml` always return their fixed format. `/stats` defaults to JSON unless another format is requested.
 
@@ -96,6 +97,7 @@ src/index.js      Worker fetch handler and routes
 src/knowledge.js  verified Rex and rex-lemonade knowledge and renderers
 src/crawler.js    crawler classification, content negotiation, static next-route graph
 src/demand.js     optional KV demand logging and demand-informed prediction
+src/site.js       visual HTML website served to browsers on /
 test/             node --test suite
 wrangler.toml     Worker configuration
 ~~~

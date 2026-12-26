@@ -5,6 +5,7 @@ import {
 } from "./knowledge.js";
 import { classifyCrawler, negotiateFormat, normalizeFormat, staticNext } from "./crawler.js";
 import { kvBound, recordHit, statsPayload, predictNext, readDemand } from "./demand.js";
+import { renderSite } from "./site.js";
 
 const CONTENT_TYPES = {
   json: "application/json; charset=utf-8",
@@ -292,6 +293,12 @@ export async function handleRequest(request, env = {}, ctx = {}) {
 
   switch (path) {
     case "/":
+      if (format === "html") {
+        // Human browsers get the full visual website; bots never reach this branch
+        // unless they explicitly request ?format=html.
+        body = renderSite(origin, await statsPayload(env, crawler.class, path, staticNext(path)));
+        break;
+      }
       body = render(format, {
         json: homeJson(origin, crawler, { ...negotiation, format }, prediction),
         markdown: homeMarkdown(origin, crawler, { ...negotiation, format }, prediction),
